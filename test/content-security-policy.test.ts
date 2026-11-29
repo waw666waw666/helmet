@@ -163,26 +163,51 @@ describe("Content-Security-Policy middleware", () => {
     });
   });
 
-  it("accepts non-array iterables for directive values", async () => {
+  it("accepts Sets for directive values", async () => {
     await checkCsp({
       middlewareArgs: [
         {
           useDefaults: false,
           directives: {
             "default-src": new Set(["'self'"]),
-            sandbox: {
-              [Symbol.iterator]: () => ({
-                next: () => ({
-                  done: true,
-                  value: undefined,
-                }),
-              }),
-            },
+            sandbox: new Set<string>([]),
           },
         },
       ],
       expectedDirectives: new Set(["default-src 'self'", "sandbox"]),
     });
+  });
+
+  it("throws if directive values are iterables other than arrays or Sets", () => {
+    function* generator(): Generator<string> {
+      yield "'self'";
+    }
+    const invalidValues: unknown[] = [
+      generator(),
+      new Map([["'self'", "example.com"]]),
+      new Uint8Array([1, 2, 3]),
+      {
+        [Symbol.iterator]: () => ({
+          next: () => ({ done: true, value: undefined }),
+        }),
+      },
+    ];
+    for (const invalidValue of invalidValues) {
+      assert.throws(
+        () => {
+          contentSecurityPolicy({
+            useDefaults: false,
+            directives: {
+              "default-src": invalidValue as never,
+            },
+          });
+        },
+        {
+          message:
+            /^Content-Security-Policy received an invalid directive value for "default-src"$/,
+        },
+      );
+    }
   });
 
   it("accepts strings as directive values", async () => {

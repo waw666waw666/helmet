@@ -12,7 +12,9 @@ type ContentSecurityPolicyDirectiveValue =
 type ContentSecurityPolicyDirectives = Record<
   string,
   | null
-  | Iterable<ContentSecurityPolicyDirectiveValue>
+  | string
+  | ReadonlyArray<ContentSecurityPolicyDirectiveValue>
+  | ReadonlySet<ContentSecurityPolicyDirectiveValue>
   | typeof dangerouslyDisableDefaultSrc
 >;
 
@@ -54,7 +56,7 @@ const SHOULD_BE_QUOTED: ReadonlySet<string> = new Set([
 
 const getDefaultDirectives = (): Record<
   string,
-  Iterable<ContentSecurityPolicyDirectiveValue>
+  ContentSecurityPolicyDirectiveValue[]
 > => ({
   "default-src": ["'self'"],
   "base-uri": ["'self'"],
@@ -173,7 +175,10 @@ const parseDirectives = ({
           )} as if it were default-src; simply omit the key`,
         );
       }
-    } else if (rawDirectiveValue) {
+    } else if (
+      Array.isArray(rawDirectiveValue) ||
+      rawDirectiveValue instanceof Set
+    ) {
       directiveValue = rawDirectiveValue;
     } else {
       throw new Error(
